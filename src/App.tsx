@@ -6,6 +6,7 @@ import { Gate } from '@/components/Gate';
 import { Shell } from '@/components/Shell';
 import { Heart } from '@/components/Decor';
 import { PEOPLE } from '@/lib/config';
+import { Cats } from '@/components/Cats';
 
 function WhoPicker() {
   const { setMe } = useSession();
@@ -39,5 +40,5 @@ function Root() {
 }
 
 export default function App() {
-  return <ToastProvider><SessionProvider><Root /></SessionProvider></ToastProvider>;
+  return <ToastProvider><SessionProvider><Root /><Cats /></SessionProvider></ToastProvider>;
 }
