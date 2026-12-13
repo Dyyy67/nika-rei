@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+  body {
+    @apply bg-cream font-body text-choc antialiased;
+    background-image:
+      radial-gradient(1100px 600px at 8% -10%, rgba(243,213,220,.6), transparent 60%),
+      radial-gradient(900px 500px at 110% 8%, rgba(234,223,211,.75), transparent 60%);
+    background-attachment: fixed;
+  }
+  ::selection { background: #F3D5DC; }
+  h1, h2, h3 { @apply font-display text-cocoa; }
+}

@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // A browser is "unlocked" if its anonymous user has an /unlocked/{uid} doc, which the rules
+    // below only allow to be created with the correct word (compared to /private/secret, which
+    // no client can ever read). Access expires 12h after the unlock.
+    function unlocked() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/unlocked/$(request.auth.uid))
+        && request.time < get(/databases/$(database)/documents/unlocked/$(request.auth.uid)).data.at + duration.value(12, 'h');
+    }
+    function person(v) { return v == 'Nika' || v == 'Rei'; }
+    function str(v, max) { return v is string && v.size() <= max; }
+
+    function validWriting() {
+      let d = request.resource.data;
+      return person(d.author) && str(d.title, 200) && str(d.body, 20000)
+        && d.status in ['draft', 'published'] && d.rev is int;
+    }
+
+    match /letters/{id} {
+      allow read: if unlocked();
+      allow create, update: if unlocked() && validWriting();
+      allow delete: if unlocked();
+    }
+    match /notes/{id} {
+      allow read: if unlocked();
+      allow create, update: if unlocked() && validWriting();
+      allow delete: if unlocked();
+    }
+    match /music/{id} {
+      allow read: if unlocked();
+      allow create, update: if unlocked() && person(request.resource.data.author)
+        && str(request.resource.data.title, 200) && str(request.resource.data.artist, 200)
+        && str(request.resource.data.message, 1000) && request.resource.data.chunkCount is int;
+      allow delete: if unlocked();
+      match /chunks/{c} {
+        allow read, delete: if unlocked();
+        allow create, update: if unlocked() && request.resource.data.data is string && request.resource.data.data.size() <= 800000;
+      }
+    }
+    match /photos/{id} {
+      allow read, delete: if unlocked();
+      allow create, update: if unlocked() && request.resource.data.data is string && request.resource.data.data.size() <= 950000;
+    }
+    match /memories/{id} {
+      allow read: if unlocked();
+      allow create, update: if unlocked() && person(request.resource.data.author)
+        && str(request.resource.data.title, 200) && str(request.resource.data.description, 5000)
+        && str(request.resource.data.date, 10);
+      allow delete: if unlocked();
+    }
+    match /activities/{id} {
+      allow read: if unlocked();
+      allow create: if unlocked() && person(request.resource.data.who) && str(request.resource.data.text, 300);
+      allow update, delete: if false;
+    }
+    // Optional: settings/shared { welcomes: ["...", "..."] } — edit in the Firebase console.
+    match /settings/{id} {
+      allow read: if unlocked();
+      allow write: if false;
+    }
+    // The secret word. Create it by hand in the console; clients can never read or write it.
+    match /private/{d} { allow read, write: if false; }
+    // Written once per unlock; the write is only accepted if `word` equals /private/secret.word.
+    match /unlocked/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['word', 'at'])
+        && request.resource.data.at == request.time
+        && request.resource.data.word == get(/databases/$(database)/documents/private/secret).data.word;
+      allow read, delete: if false;
+    }
+    // Anything else: denied.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
